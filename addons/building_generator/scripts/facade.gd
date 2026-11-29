@@ -123,11 +123,11 @@ func _set(property: StringName, value) -> bool:
 		if property.begins_with("misc_items/") && ((misc != null && misc.is_empty()) || (!misc.has(key) || misc[key] == false)):
 			misc[key] = value
 			if(misc_config != null):
-				misc_config.sub_configs[key].add_item_as_children(key, self)
+				misc_config.sub_configs[key].add_item_as_children(key, self, false, ground_mesh != null)
 			return true
 		elif property.begins_with("misc_items/") && (misc_config != null && misc.has(key)):
 			misc[key] = value
-			misc_config.sub_configs[key].add_item_as_children(key, self,true)
+			misc_config.sub_configs[key].add_item_as_children(key, self, true, ground_mesh != null)
 			return false
 	
 	
