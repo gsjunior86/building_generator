@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://brwhq3v1mibmj"
-path="res://.godot/imported/fenster_01.glb-515d1f53d2220ef631c49de4b0aee713.scn"
+path="res://.godot/imported/fenster_01.glb-cc217b034a5dd3aad0decc53c5129d35.scn"
 
 [deps]
 
-source_file="res://addons/building_generator/models/countries/Germany/Bauhaus/fenster_01/fenster_01.glb"
-dest_files=["res://.godot/imported/fenster_01.glb-515d1f53d2220ef631c49de4b0aee713.scn"]
+source_file="res://addons/building_generator/models/countries/Germany/Plattenbau/fenster_01/fenster_01.glb"
+dest_files=["res://.godot/imported/fenster_01.glb-cc217b034a5dd3aad0decc53c5129d35.scn"]
 
 [params]
 
@@ -47,7 +47,7 @@ _subresources={
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Germany/Bauhaus/fenster_01/fenster_01.res",
+"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Germany/Plattenbau/fenster_01/fenster_01.res",
 "save_to_file/path": "uid://bch2k83hwfji1"
 }
 }
