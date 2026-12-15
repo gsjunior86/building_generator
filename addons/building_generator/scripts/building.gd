@@ -51,7 +51,7 @@ func export_mesh() -> void:
 			if not distinct_objects.has(key):
 				distinct_objects[key] = []
 			distinct_objects[key].append(mesh)
-			for item in mesh.get_children():
+			for item in mesh.get_children(true):
 				var key_item = (item as MeshInstance3D).get_meta("model")	
 				if not distinct_objects.has(key_item):
 					distinct_objects[key_item] = []

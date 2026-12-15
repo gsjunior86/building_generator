@@ -36,7 +36,7 @@ var ground_mesh: ArrayMesh:
 		notify_property_list_changed()
 
 
-var models_path:= "res://addons/building_generator/models/{0}"
+var models_path:= "res://addons/building_generator/models/countries/{0}"
 #@export var floors: int = 1:
 	#set(value):
 		#value = max(1,value)
@@ -66,7 +66,8 @@ var models_path:= "res://addons/building_generator/models/{0}"
 
 ## Country whose style set this facade uses. Changing it resets
 ## [member style] so a new style can be picked from that country's directory.
-@export_enum("Brazil","Russia","Germany") var country: String = "Brazil":
+## Listed as an enum by _get_property_list() from the country directories.
+var country: String = "Brazil":
 	set(value):
 		country = value
 		style = ""
@@ -92,7 +93,9 @@ var is_building_parent: bool = true
 ## restore the original material.
 ## For "misc_items/<name>": toggling one on stores it in [member misc] and
 ## adds that item as a child of every column mesh; toggling it off removes
-## it again (see ItemConfig.add_item_as_children).
+## it again (see ItemConfig.add_item_as_children). The items themselves are
+## never saved; on scene load they are rebuilt from the stored toggles by
+## _reapply_misc_items().
 func _set(property: StringName, value) -> bool:
 	if Engine.is_editor_hint():
 		if property.begins_with("mesh_materials/"):
@@ -123,11 +126,11 @@ func _set(property: StringName, value) -> bool:
 		if property.begins_with("misc_items/") && ((misc != null && misc.is_empty()) || (!misc.has(key) || misc[key] == false)):
 			misc[key] = value
 			if(misc_config != null):
-				misc_config.sub_configs[key].add_item_as_children(key, self)
+				misc_config.sub_configs[key].add_item_as_children(key, self, false, ground_mesh != null)
 			return true
 		elif property.begins_with("misc_items/") && (misc_config != null && misc.has(key)):
 			misc[key] = value
-			misc_config.sub_configs[key].add_item_as_children(key, self,true)
+			misc_config.sub_configs[key].add_item_as_children(key, self, true, ground_mesh != null)
 			return false
 	
 	
@@ -235,16 +238,26 @@ var ground_model: String = "":
 		notify_property_list_changed()
 var selected_ground_model_path: String = ""
 
-## Builds the dynamic inspector properties: the style enum for the chosen
-## country, the model enum for the chosen style, a read-only mesh preview,
-## one "mesh_materials/<surface>" material slot per mesh surface, the
+## Builds the dynamic inspector properties: the country and style enums,
+## the model enum for the chosen style, a read-only mesh preview, one
+## "mesh_materials/<surface>" material slot per mesh surface, the
 ## ground_model enum plus "floor_materials/<surface>" slots when the style
 ## has a "_ground" folder, and one "misc_items/<name>" toggle per misc
 ## item the model supports.
 func _get_property_list() -> Array[Dictionary]:
 	var props: Array[Dictionary] = []
-	# --- Exported enum for style (only visible when Brazil is selected) ---
 	if is_ready:
+		var country_options := _get_countries()
+		if country_options.size() > 0:
+			if country == "":
+				country = country_options.get(0)
+			props.append({
+				"name": "country",
+				"type": TYPE_STRING,
+				"hint": PROPERTY_HINT_ENUM,
+				"hint_string": ",".join(country_options),
+				"usage": PROPERTY_USAGE_DEFAULT
+			})
 		if country != "None":
 			var style_options := _get_styles_for_country(country)
 			if style_options.size() > 0:
@@ -353,6 +366,16 @@ func _get_property_list() -> Array[Dictionary]:
 	return props
 	
 
+## Returns the sorted names of all available country directories.
+func _get_countries() -> Array[String]:
+	var dir = DirAccess.open("res://addons/building_generator/models/countries")
+	var ret: Array[String] = []
+	if dir:
+		for d in dir.get_directories():
+			ret.append(d)
+		ret.sort()
+	return ret
+
 ## Returns the names of the style directories available under the given
 ## country, or an empty list if the country directory can't be opened.
 func _get_styles_for_country(country_name: String) -> Array[String]:
@@ -404,13 +427,24 @@ func _enter_tree():
 ## Builds the floor/column grid and, for a freshly added facade only,
 ## positions it corner-to-corner with the previous facade (see
 ## _place_after()).
-## Facades loaded from a saved scene already have their children and a
-## saved position, so the offset is skipped for them; otherwise every
-## scene reload would keep accumulating a new offset on top of the saved one.
+## The floor instances are internal children (see [method add_floors]), so
+## they are never written to the scene file and a facade always loads with
+## zero children; the is_new check therefore also matches reloaded facades,
+## and _place_after() simply re-derives their snapped position.
+##
+## Misc items are then re-applied from the saved [member misc] toggles.
+## Since saving requires an unbroken owner chain up to the scene root, the
+## misc items parented to the internal floors can't be saved either. Only
+## the on/off toggles persist (they are dynamic properties), and the
+## "misc_items/<name>" setters run during scene instantiation, before the
+## floors exist, so re-applying here is the only point where the items can
+## be rebuilt. Note that the random variant/position is re-rolled on every
+## reload.
 func _ready() -> void:
 	var is_new := get_child_count() == 0
 	add_floors((get_parent() as Building).floors, true)
 	add_ground_instances()
+	_reapply_misc_items()
 	var my_index := get_index()
 	if not is_new or my_index == 0:
 		return
@@ -418,11 +452,26 @@ func _ready() -> void:
 	if lastFacade == null:
 		return
 	_place_after(lastFacade)
+
+## Rebuilds the misc items for every toggle stored as enabled in
+## [member misc]. Called by _ready() after the floor grid exists, so
+## scenes saved with active misc items are restored on load (see the
+## [method _ready] documentation for why items can't be saved directly).
+func _reapply_misc_items() -> void:
+	if misc.is_empty():
+		return
+	if misc_config == null:
+		misc_config = MiscConfig.new().load_config(country + "/" + style + "/" + model)
+	if misc_config == null:
+		return
+	for key in misc:
+		if misc[key] and misc_config.sub_configs.has(key):
+			misc_config.sub_configs[key].add_item_as_children(key, self, false, ground_mesh != null)
 		
 		
 ## Returns true if a direct child with the given name exists.
 func _has_children(name: String) -> bool:
-	for child in get_children():
+	for child in get_children(true):
 		if child.name == name:
 			return true
 	return false;
@@ -516,8 +565,10 @@ func remove_columns(n: int):
 ## floor 1 on the first build, or at the building's current floor count
 ## when floors are added later. Floor 1 uses the ground mesh when one is
 ## selected (see [member ground_model]). Instances are named with
-## name_format and positioned by mesh size; ones that already exist
-## (e.g. restored from a saved scene) are left untouched.
+## name_format, positioned by mesh size, and added as internal children so
+## they stay out of the scene dock and are never saved to the scene file
+## (they are rebuilt by _ready() on every load); ones that already exist
+## are left untouched.
 func add_floors(floor_count: int, first_time: bool = false):
 	#if get_child_count() == 0:
 		#floor_count = 1
@@ -534,10 +585,8 @@ func add_floors(floor_count: int, first_time: bool = false):
 				floor3D.position = Vector3(0, _floor_y(floor), col * width)
 				var node = get_node_or_null(name)
 				if node == null:
-					add_child(floor3D)
-					#add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
-					if Engine.is_editor_hint():
-						floor3D.owner = get_tree().edited_scene_root
+					#add_child(floor3D)
+					add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
 		
 	notify_property_list_changed()
 		
@@ -557,18 +606,17 @@ func add_columns(col_count: int):
 				floor3D.name = name
 				floor3D.set_mesh(floor_mesh)
 				floor3D.position = Vector3(0, _floor_y(floor_num), col * width)
-				add_child(floor3D)
-				#add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
-				if Engine.is_editor_hint():
-					floor3D.owner = get_tree().edited_scene_root
+				#add_child(floor3D)
+				add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
 				notify_property_list_changed()
 		add_ground_instances(columns, col_count)
 	
 ## Adds one ground-floor instance (floor 0) per column in
 ## [param from_col]..[param to_col] (all columns by default), skipping
-## ones that already exist (e.g. restored from a saved scene). Called when
-## a ground model is selected and after columns are added, so the ground
-## floor always follows the column count.
+## ones that already exist. Like the regular floors, instances are
+## internal children and are rebuilt by _ready() on every load. Called
+## when a ground model is selected and after columns are added, so the
+## ground floor always follows the column count.
 func add_ground_instances(from_col: int = 0, to_col: int = -1):
 	if ground_mesh == null:
 		return
@@ -584,9 +632,7 @@ func add_ground_instances(from_col: int = 0, to_col: int = -1):
 		floor3D.set_meta("model", _model_path_for_floor(0))
 		floor3D.set_mesh(ground_mesh)
 		floor3D.position = Vector3(0, 0, col * width)
-		add_child(floor3D)
-		if Engine.is_editor_hint():
-			floor3D.owner = get_tree().edited_scene_root
+		add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
 
 ## Removes the ground-floor (floor 0) instances, optionally only from
 ## [param from_col] upwards (used when columns are removed).

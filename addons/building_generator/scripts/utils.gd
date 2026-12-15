@@ -8,8 +8,8 @@ func calculate_spatial_bounds(parent: Node3D, exclude_top_level_transform: bool)
 	if parent is VisualInstance3D:
 		bounds = parent.get_aabb()
 
-	for i in range(parent.get_child_count()):
-		var child: Node3D = parent.get_child(i)
+	for i in range(parent.get_child_count(true)):
+		var child: Node3D = parent.get_child(i, true)
 		if child:
 			var child_bounds: AABB = calculate_spatial_bounds(child, false)
 			if bounds.size == Vector3.ZERO && parent:
