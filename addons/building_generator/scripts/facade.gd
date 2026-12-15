@@ -36,7 +36,7 @@ var ground_mesh: ArrayMesh:
 		notify_property_list_changed()
 
 
-var models_path:= "res://addons/building_generator/models/{0}"
+var models_path:= "res://addons/building_generator/models/countries/{0}"
 #@export var floors: int = 1:
 	#set(value):
 		#value = max(1,value)
@@ -66,7 +66,8 @@ var models_path:= "res://addons/building_generator/models/{0}"
 
 ## Country whose style set this facade uses. Changing it resets
 ## [member style] so a new style can be picked from that country's directory.
-@export_enum("Brazil","Russia","Germany") var country: String = "Brazil":
+## Listed as an enum by _get_property_list() from the country directories.
+var country: String = "Brazil":
 	set(value):
 		country = value
 		style = ""
@@ -237,16 +238,26 @@ var ground_model: String = "":
 		notify_property_list_changed()
 var selected_ground_model_path: String = ""
 
-## Builds the dynamic inspector properties: the style enum for the chosen
-## country, the model enum for the chosen style, a read-only mesh preview,
-## one "mesh_materials/<surface>" material slot per mesh surface, the
+## Builds the dynamic inspector properties: the country and style enums,
+## the model enum for the chosen style, a read-only mesh preview, one
+## "mesh_materials/<surface>" material slot per mesh surface, the
 ## ground_model enum plus "floor_materials/<surface>" slots when the style
 ## has a "_ground" folder, and one "misc_items/<name>" toggle per misc
 ## item the model supports.
 func _get_property_list() -> Array[Dictionary]:
 	var props: Array[Dictionary] = []
-	# --- Exported enum for style (only visible when Brazil is selected) ---
 	if is_ready:
+		var country_options := _get_countries()
+		if country_options.size() > 0:
+			if country == "":
+				country = country_options.get(0)
+			props.append({
+				"name": "country",
+				"type": TYPE_STRING,
+				"hint": PROPERTY_HINT_ENUM,
+				"hint_string": ",".join(country_options),
+				"usage": PROPERTY_USAGE_DEFAULT
+			})
 		if country != "None":
 			var style_options := _get_styles_for_country(country)
 			if style_options.size() > 0:
@@ -354,6 +365,16 @@ func _get_property_list() -> Array[Dictionary]:
 
 	return props
 	
+
+## Returns the sorted names of all available country directories.
+func _get_countries() -> Array[String]:
+	var dir = DirAccess.open("res://addons/building_generator/models/countries")
+	var ret: Array[String] = []
+	if dir:
+		for d in dir.get_directories():
+			ret.append(d)
+		ret.sort()
+	return ret
 
 ## Returns the names of the style directories available under the given
 ## country, or an empty list if the country directory can't be opened.
