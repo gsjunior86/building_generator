@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://brwhq3v1mibmj"
-path="res://.godot/imported/fenster_01.glb-cdc6b7f2f422a3e6e16a44ed55b1077c.scn"
+path="res://.godot/imported/fenster_01.glb-28c44bebc09d5b640c7dabc443476fea.scn"
 
 [deps]
 
-source_file="res://addons/building_generator/models/Germany/Sozialistischer Klassizismus/fenster_01/fenster_01.glb"
-dest_files=["res://.godot/imported/fenster_01.glb-cdc6b7f2f422a3e6e16a44ed55b1077c.scn"]
+source_file="res://addons/building_generator/models/Germany/Bauhaus/fenster_01/fenster_01.glb"
+dest_files=["res://.godot/imported/fenster_01.glb-28c44bebc09d5b640c7dabc443476fea.scn"]
 
 [params]
 
@@ -47,7 +47,7 @@ _subresources={
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://addons/building_generator/models/Germany/Sozialistischer Klassizismus/fenster_01/fenster_01.res",
+"save_to_file/fallback_path": "res://addons/building_generator/models/Germany/Bauhaus/fenster_01/fenster_01.res",
 "save_to_file/path": "uid://bch2k83hwfji1"
 }
 }
