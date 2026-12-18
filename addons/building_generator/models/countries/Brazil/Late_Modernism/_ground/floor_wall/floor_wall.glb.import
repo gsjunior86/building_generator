@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bha3v8703yevt"
-path="res://.godot/imported/shop_02.glb-d77af0a8345eb82bd04fdc8138a631f5.scn"
+uid="uid://df86d6y8yjxps"
+path="res://.godot/imported/floor_wall.glb-ef51c15ce52ba4d6a6c27e8fb132615e.scn"
 
 [deps]
 
-source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/shop_02/shop_02.glb"
-dest_files=["res://.godot/imported/shop_02.glb-d77af0a8345eb82bd04fdc8138a631f5.scn"]
+source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/floor_wall/floor_wall.glb"
+dest_files=["res://.godot/imported/floor_wall.glb-ef51c15ce52ba4d6a6c27e8fb132615e.scn"]
 
 [params]
 
@@ -41,14 +41,14 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "meshes": {
-"shop_02_Cube_008": {
+"floor_wall_Cube_006": {
 "generate/lightmap_uv": 0,
 "generate/lods": 0,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/shop_02/shop_02.res",
-"save_to_file/path": "uid://dnxf2ljvl8q83"
+"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/floor_wall/floor_wall.res",
+"save_to_file/path": "uid://bxt1xgpgrrkii"
 }
 }
 }

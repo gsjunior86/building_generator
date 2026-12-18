@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dr85asemwg3by"
-path="res://.godot/imported/shop_03.glb-90bc892b4fb68b8214beafcd50ea004c.scn"
+uid="uid://bffwvqghswi8g"
+path="res://.godot/imported/reception_02.glb-23ffabe36789fddac2d3d197fa8b5e64.scn"
 
 [deps]
 
-source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/shop_03/shop_03.glb"
-dest_files=["res://.godot/imported/shop_03.glb-90bc892b4fb68b8214beafcd50ea004c.scn"]
+source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/reception_02/reception_02.glb"
+dest_files=["res://.godot/imported/reception_02.glb-23ffabe36789fddac2d3d197fa8b5e64.scn"]
 
 [params]
 
@@ -39,7 +39,19 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={}
+_subresources={
+"meshes": {
+"reception_02_Cube_031": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/reception_02/reception_02.res",
+"save_to_file/path": "uid://g38uuddafqtm"
+}
+}
+}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
 gltf/texture_map_mode=0

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dk5ybtpyd1spb"
-path="res://.godot/imported/reception_01.glb-0a4024f9695002b01c74ec547b810f3a.scn"
+uid="uid://bmrehs7h3qlxs"
+path="res://.godot/imported/garage_01.glb-8afadcfa47092c9d11f475c71c1b6a43.scn"
 
 [deps]
 
-source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/reception_01/reception_01.glb"
-dest_files=["res://.godot/imported/reception_01.glb-0a4024f9695002b01c74ec547b810f3a.scn"]
+source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/garage_01/garage_01.glb"
+dest_files=["res://.godot/imported/garage_01.glb-8afadcfa47092c9d11f475c71c1b6a43.scn"]
 
 [params]
 
@@ -41,14 +41,14 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "meshes": {
-"reception_01_Cube_028": {
+"garage_01_Cube_024": {
 "generate/lightmap_uv": 0,
 "generate/lods": 0,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/reception_01/reception_01.res",
-"save_to_file/path": "uid://bmy7ufyptxmo3"
+"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/garage_01/garage_01.res",
+"save_to_file/path": "uid://d0ge4xl5srhfa"
 }
 }
 }

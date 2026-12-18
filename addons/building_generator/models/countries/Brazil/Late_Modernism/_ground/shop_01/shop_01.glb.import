@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bmrehs7h3qlxs"
-path="res://.godot/imported/garage_01.glb-29434c4ddac35599b88f4407ad59bfd1.scn"
+uid="uid://dff5wwmw6so2b"
+path="res://.godot/imported/shop_01.glb-8420c9943856959c8129374634ce7d81.scn"
 
 [deps]
 
-source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/garage_01/garage_01.glb"
-dest_files=["res://.godot/imported/garage_01.glb-29434c4ddac35599b88f4407ad59bfd1.scn"]
+source_file="res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/shop_01/shop_01.glb"
+dest_files=["res://.godot/imported/shop_01.glb-8420c9943856959c8129374634ce7d81.scn"]
 
 [params]
 
@@ -40,15 +40,22 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={
+"materials": {
+"shop_doors": {
+"use_external/enabled": false,
+"use_external/fallback_path": "res://addons/building_generator/materials/buildings/brazil/art_deco/shop_01.tres",
+"use_external/path": "uid://hmcfq6w1x87"
+}
+},
 "meshes": {
-"garage_01_Cube_024": {
+"shop_01_Cube_013": {
 "generate/lightmap_uv": 0,
 "generate/lods": 0,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/garage_01/garage_01.res",
-"save_to_file/path": "uid://d0ge4xl5srhfa"
+"save_to_file/fallback_path": "res://addons/building_generator/models/countries/Brazil/Late_Modernism/_ground/shop_01/shop_01.res",
+"save_to_file/path": "uid://bi4usufy5kkkq"
 }
 }
 }
