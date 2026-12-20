@@ -313,7 +313,7 @@ func _get_property_list() -> Array[Dictionary]:
 				})
 				
 		if style != "":
-			var ground_models_options := _get_model_for_styles(country, style, true)
+			var ground_models_options := _get_ground_models_matching_width()
 			if ground_models_options.size() > 0:
 				ground_models_options.push_front("Nothing")
 				if ground_model == "" or not ground_models_options.has(ground_model):
@@ -410,6 +410,41 @@ func _get_model_for_styles(country_name: String, style: String, ground: bool = f
 			file_name = dir.get_next()
 		dir.list_dir_end()
 		ret.sort()
+	return ret
+
+## Cache of mesh Z widths (aabb.size.z) by .res path, so the inspector
+## doesn't reload every candidate model on each property list rebuild.
+static var _width_cache: Dictionary = {}
+
+## Returns the Z width of the mesh at the given .res path, loading and
+## caching it on first access. Returns -1 when the mesh can't be loaded.
+static func _mesh_width(mesh_path: String) -> float:
+	if _width_cache.has(mesh_path):
+		return _width_cache[mesh_path]
+	var width := -1.0
+	if ResourceLoader.exists(mesh_path):
+		var res = load(mesh_path)
+		if res is ArrayMesh:
+			width = res.get_aabb().size.z
+	_width_cache[mesh_path] = width
+	return width
+
+## Returns the ground models whose Z width matches the selected model's
+## mesh width (within a small tolerance), so only ground models that tile
+## with the current columns are offered in the dropdown. Falls back to
+## the full list when no model is selected.
+func _get_ground_models_matching_width() -> Array[String]:
+	var all := _get_model_for_styles(country, style, true)
+	if mesh == null:
+		return all
+	const TOLERANCE := 0.01
+	var target := mesh.get_aabb().size.z
+	var base_path := models_path.format([country]).path_join(style).path_join("_ground")
+	var ret: Array[String] = []
+	for candidate in all:
+		var width := _mesh_width(base_path.path_join(candidate).path_join(candidate + ".res"))
+		if width < 0.0 or abs(width - target) <= TOLERANCE:
+			ret.append(candidate)
 	return ret
 
 
@@ -520,14 +555,53 @@ func _model_path_for_floor(floor_num: int) -> String:
 		return country + "/" + style + "/_ground/" + ground_model
 	return country + "/" + style + "/" + model
 
-## Returns the Y position of the given floor. The optional ground floor
-## (floor 0) sits at 0; regular floors stack on top of it, so with a
-## ground floor present, floor 1 starts at the ground mesh's height.
+## Returns the Y position of the given floor. Floors are stacked by
+## vertex-snapping rather than by their bounding boxes: each floor is
+## offset so its AABB bottom rests on the highest vertex of the floor
+## below that lies within its footprint (see _seam_top_y()). This keeps
+## parts flush even when a mesh's origin or AABB top doesn't sit at the
+## visible seam — e.g. a ground model whose AABB top comes from an
+## interior parapet that the wall model above never touches.
+## The ground floor (floor 0) keeps its authored height (position 0).
 func _floor_y(floor_num: int) -> float:
 	if floor_num <= 0:
 		return 0.0
-	var base := ground_mesh.get_aabb().size.y if ground_mesh != null else 0.0
-	return base + (floor_num - 1) * mesh.get_aabb().size.y
+	var first_floor := 0 if ground_mesh != null else 1
+	var y := 0.0
+	for f in range(first_floor, floor_num):
+		var lower := _mesh_for_floor(f)
+		var upper := _mesh_for_floor(f + 1)
+		if lower == null or upper == null:
+			break
+		y += _seam_top_y(lower, upper) - upper.get_aabb().position.y
+	return y
+
+## Returns the highest Y among [param lower]'s vertices that lie within
+## [param upper]'s X/Z footprint (slightly expanded to catch vertices
+## sitting exactly on the seam plane). This is the surface the upper
+## floor actually rests on; vertices outside the footprint — such as an
+## interior parapet that inflates the lower mesh's AABB — are ignored.
+## Falls back to the AABB top when no vertex overlaps the footprint.
+func _seam_top_y(lower: ArrayMesh, upper: ArrayMesh) -> float:
+	const MARGIN := 0.02
+	var fp := upper.get_aabb()
+	var top := -INF
+	for s in lower.get_surface_count():
+		var verts: PackedVector3Array = lower.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			if v.y > top \
+			and v.x >= fp.position.x - MARGIN and v.x <= fp.end.x + MARGIN \
+			and v.z >= fp.position.z - MARGIN and v.z <= fp.end.z + MARGIN:
+				top = v.y
+	return top if top > -INF else lower.get_aabb().end.y
+
+## Returns the Z position of the given column for the given mesh. The
+## instance is offset so its AABB start lands exactly on the column grid
+## line (col * width), rather than its origin. Meshes whose origin isn't
+## at their start corner therefore still tile flush with their neighbors.
+func _column_z(col: int, floor_mesh: ArrayMesh) -> float:
+	var aabb := floor_mesh.get_aabb()
+	return col * aabb.size.z - aabb.position.z
 
 
 ## Removes the top [param n] floors from every column of the grid.
@@ -565,7 +639,8 @@ func remove_columns(n: int):
 ## floor 1 on the first build, or at the building's current floor count
 ## when floors are added later. Floor 1 uses the ground mesh when one is
 ## selected (see [member ground_model]). Instances are named with
-## name_format, positioned by mesh size, and added as internal children so
+## name_format, snapped to the grid by their bounding boxes (see
+## _floor_y()/_column_z()), and added as internal children so
 ## they stay out of the scene dock and are never saved to the scene file
 ## (they are rebuilt by _ready() on every load); ones that already exist
 ## are left untouched.
@@ -575,14 +650,13 @@ func add_floors(floor_count: int, first_time: bool = false):
 	if !mesh == null:
 		for floor in range(1 if first_time else (get_parent() as Building).floors, floor_count+1):
 			var floor_mesh := _mesh_for_floor(floor)
-			var width := floor_mesh.get_aabb().size.z
 			for col in columns:
 				var name = name_format.format([col,floor])
 				var floor3D = MeshInstance3D.new()
 				floor3D.name = name
 				floor3D.set_meta("model", _model_path_for_floor(floor))
 				floor3D.set_mesh(floor_mesh)
-				floor3D.position = Vector3(0, _floor_y(floor), col * width)
+				floor3D.position = Vector3(0, _floor_y(floor), _column_z(col, floor_mesh))
 				var node = get_node_or_null(name)
 				if node == null:
 					#add_child(floor3D)
@@ -599,13 +673,12 @@ func add_columns(col_count: int):
 			for floor in (get_parent() as Building).floors:
 				var floor_num := floor + 1
 				var floor_mesh := _mesh_for_floor(floor_num)
-				var width := floor_mesh.get_aabb().size.z
 				var name = name_format.format([col,floor_num])
 				var floor3D = MeshInstance3D.new()
 				floor3D.set_meta("model", _model_path_for_floor(floor_num))
 				floor3D.name = name
 				floor3D.set_mesh(floor_mesh)
-				floor3D.position = Vector3(0, _floor_y(floor_num), col * width)
+				floor3D.position = Vector3(0, _floor_y(floor_num), _column_z(col, floor_mesh))
 				#add_child(floor3D)
 				add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
 				notify_property_list_changed()
@@ -622,7 +695,6 @@ func add_ground_instances(from_col: int = 0, to_col: int = -1):
 		return
 	if to_col < 0:
 		to_col = columns
-	var width := ground_mesh.get_aabb().size.z
 	for col in range(from_col, to_col):
 		var name = name_format.format([col, 0])
 		if get_node_or_null(name) != null:
@@ -631,7 +703,7 @@ func add_ground_instances(from_col: int = 0, to_col: int = -1):
 		floor3D.name = name
 		floor3D.set_meta("model", _model_path_for_floor(0))
 		floor3D.set_mesh(ground_mesh)
-		floor3D.position = Vector3(0, 0, col * width)
+		floor3D.position = Vector3(0, 0, _column_z(col, ground_mesh))
 		add_child(floor3D, false, Node.INTERNAL_MODE_BACK)
 
 ## Removes the ground-floor (floor 0) instances, optionally only from
@@ -662,14 +734,13 @@ func update_instances():
 	var end_before := _end_corner()
 	for floor in range(0 if ground_mesh != null else 1, building.floors + 1):
 		var floor_mesh := _mesh_for_floor(floor)
-		var width := floor_mesh.get_aabb().size.z
 		for col in columns:
 			var node := get_node_or_null(name_format.format([col, floor])) as MeshInstance3D
 			if node == null:
 				continue
 			node.set_mesh(floor_mesh)
 			node.set_meta("model", _model_path_for_floor(floor))
-			node.position = Vector3(0, _floor_y(floor), col * width)
+			node.position = Vector3(0, _floor_y(floor), _column_z(col, floor_mesh))
 	_shift_followers(_end_corner() - end_before)
 		
 ## Returns this facade's end corner (the far edge of its last column) in
