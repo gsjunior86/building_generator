@@ -313,7 +313,7 @@ func _get_property_list() -> Array[Dictionary]:
 				})
 				
 		if style != "":
-			var ground_models_options := _get_model_for_styles(country, style, true)
+			var ground_models_options := _get_ground_models_matching_width()
 			if ground_models_options.size() > 0:
 				ground_models_options.push_front("Nothing")
 				if ground_model == "" or not ground_models_options.has(ground_model):
@@ -410,6 +410,41 @@ func _get_model_for_styles(country_name: String, style: String, ground: bool = f
 			file_name = dir.get_next()
 		dir.list_dir_end()
 		ret.sort()
+	return ret
+
+## Cache of mesh Z widths (aabb.size.z) by .res path, so the inspector
+## doesn't reload every candidate model on each property list rebuild.
+static var _width_cache: Dictionary = {}
+
+## Returns the Z width of the mesh at the given .res path, loading and
+## caching it on first access. Returns -1 when the mesh can't be loaded.
+static func _mesh_width(mesh_path: String) -> float:
+	if _width_cache.has(mesh_path):
+		return _width_cache[mesh_path]
+	var width := -1.0
+	if ResourceLoader.exists(mesh_path):
+		var res = load(mesh_path)
+		if res is ArrayMesh:
+			width = res.get_aabb().size.z
+	_width_cache[mesh_path] = width
+	return width
+
+## Returns the ground models whose Z width matches the selected model's
+## mesh width (within a small tolerance), so only ground models that tile
+## with the current columns are offered in the dropdown. Falls back to
+## the full list when no model is selected.
+func _get_ground_models_matching_width() -> Array[String]:
+	var all := _get_model_for_styles(country, style, true)
+	if mesh == null:
+		return all
+	const TOLERANCE := 0.01
+	var target := mesh.get_aabb().size.z
+	var base_path := models_path.format([country]).path_join(style).path_join("_ground")
+	var ret: Array[String] = []
+	for candidate in all:
+		var width := _mesh_width(base_path.path_join(candidate).path_join(candidate + ".res"))
+		if width < 0.0 or abs(width - target) <= TOLERANCE:
+			ret.append(candidate)
 	return ret
 
 
