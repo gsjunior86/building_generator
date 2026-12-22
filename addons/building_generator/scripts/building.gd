@@ -134,3 +134,31 @@ func _enter_tree() -> void:
 ## Reserved lifecycle hook; currently unused.
 func _exit_tree() -> void:
 	pass
+
+## Re-evaluates the facade warning and refreshes the inspector (so the
+## Export button enables/disables) whenever a child is added or removed.
+func _ready() -> void:
+	child_entered_tree.connect(func(_n): _on_children_changed())
+	child_exiting_tree.connect(func(_n): _on_children_changed())
+
+## Shows an editor warning while the building has no Facade children.
+func _get_configuration_warnings() -> PackedStringArray:
+	var warnings := PackedStringArray()
+	if _facade_count() == 0:
+		warnings.append("This building has no facades yet. Add a Facade node as a child.")
+	return warnings
+
+## Called when a child enters or exits the tree; updates the warning and
+## rebuilds the inspector so the Export button state stays current without
+## having to reselect the node.
+func _on_children_changed() -> void:
+	update_configuration_warnings()
+	notify_property_list_changed()
+
+## Returns how many direct children of this building are Facades.
+func _facade_count() -> int:
+	var count := 0
+	for child in get_children():
+		if child is Facade:
+			count += 1
+	return count
