@@ -488,6 +488,21 @@ func _ready() -> void:
 		return
 	_place_after(lastFacade)
 
+## Snaps this facade to its previous sibling (see _place_after()) and
+## shifts the following facades by however far this facade's end corner
+## moved, so the chain stays attached. Called from the "Snap to Previous
+## Facade" inspector button (scripts/snap_ui.gd).
+func snap_to_previous() -> void:
+	var my_index := get_index()
+	if my_index == 0 or get_parent() == null:
+		return
+	var prev := get_parent().get_child(my_index - 1) as Facade
+	if prev == null:
+		return
+	var end_before := _end_corner()
+	_place_after(prev)
+	_shift_followers(_end_corner() - end_before)
+
 ## Rebuilds the misc items for every toggle stored as enabled in
 ## [member misc]. Called by _ready() after the floor grid exists, so
 ## scenes saved with active misc items are restored on load (see the
@@ -788,11 +803,17 @@ func _local_end_z() -> float:
 ## facade's end corner, in parent space. Because the corners are computed
 ## through each facade's transform, rotated facades (e.g. 45° corners) are
 ## handled: the offset follows the previous facade's facing direction.
-## When the chain turns, the outer wall edge (chosen by turn direction) is
-## anchored instead of the x = 0 line, so the seam lands where a
-## vertex-snapped corner would. Y is left untouched, and straight runs are
-## unaffected. Used only by _ready() for a freshly added facade; changes
-## to an existing facade shift its followers instead (see
+## When the chain turns, the facades are anchored wall edge to wall edge
+## instead of by the x = 0 line: the previous facade's end corner meets
+## this facade's start corner. The previous facade's anchor is its
+## wall-face vertices (see _wall_x()) rather than the raw bounding box,
+## so protruding sills and balconies stick out past the join instead of
+## inflating it; which side flips with the turn direction. This facade's
+## anchor is whichever of its edges is nearest to that corner (see
+## _nearest_edge_x()), so box-like meshes snap their back or front edge
+## depending on where the facade was placed. Y is left untouched, and
+## straight runs are unaffected. Used by _ready() and by
+## snap_to_previous(); other changes shift followers instead (see
 ## _shift_followers()), so manual adjustments are never overwritten.
 func _place_after(prev: Facade) -> void:
 	var prev_end: Vector3 = prev.transform * Vector3(0, 0, prev._local_end_z())
@@ -800,16 +821,74 @@ func _place_after(prev: Facade) -> void:
 	position = Vector3(prev_end.x - start_offset.x, position.y, prev_end.z - start_offset.z)
 	var turn := prev.transform.basis.z.cross(transform.basis.z).y
 	if abs(turn) > 0.001 and mesh != null and prev.mesh != null:
-		var prev_aabb := prev.mesh.get_aabb()
-		var my_aabb := mesh.get_aabb()
-		var prev_x := prev_aabb.position.x if turn > 0.0 else prev_aabb.end.x
-		var my_x := my_aabb.position.x if turn > 0.0 else my_aabb.end.x
-		position += prev.transform.basis * Vector3(prev_x, 0, 0) - transform.basis * Vector3(my_x, 0, 0)
+		var prev_fallback := prev.mesh.get_aabb().end.x if turn > 0.0 else prev.mesh.get_aabb().position.x
+		var prev_x := _wall_x(prev.mesh, prev_fallback)
+		var target: Vector3 = prev_end + prev.transform.basis * Vector3(prev_x, 0, 0)
+		var my_x := _nearest_edge_x(target)
+		position += target - prev_end - transform.basis * Vector3(my_x, 0, 0)
 
-## Returns the Z coordinate, in local space, where this facade's mesh
-## geometry begins. Zero when the mesh origin sits at its edge; otherwise
-## this offset is subtracted when positioning so facades stay flush.
+## Returns the X coordinate, in this mesh's local space, of the edge that
+## should meet the previous facade's corner (see _place_after()). The
+## candidates are the mesh's AABB extremes plus its wall face (see
+## _wall_x()); the winner is whichever is currently closest to
+## [param target] in parent space. This lets box-like meshes (e.g.
+## balcony_01) snap their back edge when placed behind the corner and
+## their front edge when placed in front of it, regardless of the fixed
+## turn-direction side.
+func _nearest_edge_x(target: Vector3) -> float:
+	var aabb := mesh.get_aabb()
+	var candidates: Array[float] = [aabb.position.x, aabb.end.x, _wall_x(mesh, aabb.position.x)]
+	var start_z := get_start_z()
+	var best_x: float = candidates[0]
+	var best_d := INF
+	for x in candidates:
+		var d: float = (position + transform.basis * Vector3(x, 0, start_z) - target).length()
+		if d < best_d:
+			best_d = d
+			best_x = x
+	return best_x
+
+## Cache for _wall_x(), keyed by mesh instance; values are the detected
+## wall-face x, or null when the mesh has no thin wall surface. Each
+## facade owns its mesh, so this stays small; stale entries after a model
+## swap are harmless.
+var _wall_x_cache: Dictionary = {}
+
+## Returns the X coordinate, in the mesh's local space, of its wall face
+## — the surface a corner should be anchored to (see _place_after()).
+## Model packs mark the wall face as a paper-thin quad spanning the whole
+## facade (e.g. the 1e-05-thick "wall_material" surface at x = 0.125), so
+## it is detected as the largest-area surface whose x thickness is below
+## 1 cm. Returns [param fallback] (the AABB extreme) when the mesh has no
+## such surface — e.g. balcony_01, whose back edge is its AABB min-x.
+func _wall_x(m: ArrayMesh, fallback: float) -> float:
+	if not _wall_x_cache.has(m):
+		var wall_x = null
+		var best_area := 0.0
+		for s in m.get_surface_count():
+			var verts: PackedVector3Array = m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			if verts.is_empty():
+				continue
+			var saabb := AABB(verts[0], Vector3.ZERO)
+			for i in range(1, verts.size()):
+				saabb = saabb.expand(verts[i])
+			if saabb.size.x < 0.01 and saabb.size.y * saabb.size.z > best_area:
+				best_area = saabb.size.y * saabb.size.z
+				wall_x = saabb.get_center().x
+		_wall_x_cache[m] = wall_x
+	var cached = _wall_x_cache[m]
+	return fallback if cached == null else cached
+
+## Returns the Z coordinate, in local space, where this facade's geometry
+## begins, read from the first column's instance. Since _column_z() snaps
+## each instance's AABB start onto the column grid line, this is normally
+## 0; the raw mesh offset is only a fallback for when no instance exists
+## yet (e.g. no model selected). Used by _place_after() so a new facade's
+## start corner lands exactly on the previous facade's end corner.
 func get_start_z() -> float:
+	var first := get_node_or_null(name_format.format([0, 0 if ground_mesh != null else 1])) as MeshInstance3D
+	if first != null and first.mesh != null:
+		return first.position.z + first.mesh.get_aabb().position.z
 	return mesh.get_aabb().position.z if mesh != null else 0.0
 	
 			
