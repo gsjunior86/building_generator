@@ -83,16 +83,16 @@ func export_mesh() -> void:
 	var aabb: AABB = utils.calculate_spatial_bounds(self,true)
 	
 	# add the LOD box
-	var lod_box = MeshInstance3D.new()
-	building_node.add_child(lod_box)
-	lod_box.name = "lod_box"
-	var lod_box_array_mesh = BoxMesh.new()
-	lod_box_array_mesh.size = aabb.size
-	lod_box.mesh = lod_box_array_mesh
-	lod_box.position = aabb.get_center()
-	lod_box.visibility_range_begin = begin
-	lod_box.visibility_range_begin_margin = begin_margin
-	lod_box.visibility_range_fade_mode = 1
+	#var lod_box = MeshInstance3D.new()
+	#building_node.add_child(lod_box)
+	#lod_box.name = "lod_box"
+	#var lod_box_array_mesh = BoxMesh.new()
+	#lod_box_array_mesh.size = aabb.size
+	#lod_box.mesh = lod_box_array_mesh
+	#lod_box.position = aabb.get_center()
+	#lod_box.visibility_range_begin = begin
+	#lod_box.visibility_range_begin_margin = begin_margin
+	#lod_box.visibility_range_fade_mode = 1
 	
 	#add the collision shade
 	var static_body = StaticBody3D.new()
@@ -111,7 +111,7 @@ func export_mesh() -> void:
 	if Engine.is_editor_hint():
 		collision_shape.owner = get_tree().edited_scene_root
 		static_body.owner = get_tree().edited_scene_root
-		lod_box.owner = get_tree().edited_scene_root
+		#lod_box.owner = get_tree().edited_scene_root
 		building_node.owner = get_tree().edited_scene_root	
 
 ## Adds floors to ([param add] = true) or removes floors from every child
