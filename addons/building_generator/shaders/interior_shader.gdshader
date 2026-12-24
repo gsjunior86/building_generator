@@ -6,9 +6,9 @@ uniform sampler2D cubemap_albedo : source_color, repeat_disable;
 uniform sampler2D cubemap_normalmap : hint_normal, repeat_disable;
 uniform sampler2D cubemap_emission : hint_default_black, repeat_disable;
 
-uniform float room_width : hint_range(0.1, 8.0, 0.01) = 2.0;
-uniform float room_length : hint_range(0.1, 20.0, 0.01) = 2.0;
-uniform float room_depth : hint_range(0.1, 8.0, 0.01) = 1.0;
+uniform float width : hint_range(0.1, 20.0, 0.01) = 2.0;
+uniform float depth : hint_range(0.1, 8.0, 0.01) = 2.0;
+uniform float height : hint_range(0.1, 8.0, 0.01) = 2.0;
 uniform float floor_offset : hint_range(-10.0, 10.0, 0.01) = 0.0;
 
 uniform float emission_strength : hint_range(0.0, 10.0, 0.01) = 0.0;
@@ -99,9 +99,9 @@ vec3 sample_cubemap(sampler2D cubemap, vec2 uv, vec3 face) {
 void vertex() {
     // Centre the projection grid horizontally.
     vec3 delta = vec3(
-        room_width * 0.5,
+        depth * 0.5,
         0.0,
-        room_length * 0.5
+        width * 0.5
     );
 
     // Move the vertical projection grid.
@@ -116,9 +116,6 @@ void fragment() {
     vec3 cm_face = vec3(0.0, 0.0, 1.0);
     vec2 cm_uv = UV;
 
-    // Vertical room size.
-    float depth = room_depth * 2.0;
-
     // Ray from camera to current fragment.
     vec3 cam2pix = obj_vertex - obj_cam;
 
@@ -130,8 +127,8 @@ void fragment() {
     float is_floor = step(cam2pix.y, 0.0);
 
     float ceil_y = ceil(
-        obj_vertex.y / depth - is_floor
-    ) * depth;
+        obj_vertex.y / height - is_floor
+    ) * height;
 
     float ceil_t = safe_div(
         ceil_y - obj_cam.y,
@@ -146,8 +143,8 @@ void fragment() {
     float is_north = step(cam2pix.z, 0.0);
 
     float wall_f_z = ceil(
-        obj_vertex.z / room_length - is_north
-    ) * room_length;
+        obj_vertex.z / width - is_north
+    ) * width;
 
     float wall_f_t = safe_div(
         wall_f_z - obj_cam.z,
@@ -162,8 +159,8 @@ void fragment() {
     float is_east = step(cam2pix.x, 0.0);
 
     float wall_e_x = ceil(
-        obj_vertex.x / room_width - is_east
-    ) * room_width;
+        obj_vertex.x / depth - is_east
+    ) * depth;
 
     float wall_e_t = safe_div(
         wall_e_x - obj_cam.x,
@@ -221,13 +218,13 @@ void fragment() {
     vec2 extent;
 
     if (wall_e_t == min_t) {
-        extent = vec2(room_length, room_depth * 2.0);
+        extent = vec2(width, height);
     }
     else if (wall_f_t == min_t) {
-        extent = vec2(room_width, room_depth * 2.0);
+        extent = vec2(depth, height);
     }
     else {
-        extent = vec2(room_width, room_length);
+        extent = vec2(depth, width);
     }
 
     // Convert projection coordinates to face UVs.

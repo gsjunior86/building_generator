@@ -18,13 +18,13 @@ var is_ready = true
 				_manage_child_facade_floors(abs(floors-value), false)
 		floors = value
 
-@export_group("Visibility Range")
-
-@export_range(0,1000) var begin: int = 150
-@export_range(0,1000) var begin_margin: int = 5
-
-@export_range(0,1000) var end: int = 150
-@export_range(0,1000) var end_margin: int = 5
+#@export_group("Visibility Range")
+#
+#@export_range(0,1000) var begin: int = 150
+#@export_range(0,1000) var begin_margin: int = 5
+#
+#@export_range(0,1000) var end: int = 150
+#@export_range(0,1000) var end_margin: int = 5
 
 ## Bakes the building into a static, export-friendly copy added next to
 ## this node: one MultiMeshInstance3D per distinct model (with visibility
@@ -71,8 +71,8 @@ func export_mesh() -> void:
 		
 		var multimesh_instance = MultiMeshInstance3D.new()
 		multimesh_instance.multimesh = multimesh
-		multimesh_instance.visibility_range_end = end
-		multimesh_instance.visibility_range_end_margin = end_margin
+		#multimesh_instance.visibility_range_end = end
+		#multimesh_instance.visibility_range_end_margin = end_margin
 		multimesh_instance.visibility_range_fade_mode = 1
 		multimesh_instance.name = "Multimesh_" + key
 		building_node.add_child(multimesh_instance)
@@ -83,16 +83,16 @@ func export_mesh() -> void:
 	var aabb: AABB = utils.calculate_spatial_bounds(self,true)
 	
 	# add the LOD box
-	var lod_box = MeshInstance3D.new()
-	building_node.add_child(lod_box)
-	lod_box.name = "lod_box"
-	var lod_box_array_mesh = BoxMesh.new()
-	lod_box_array_mesh.size = aabb.size
-	lod_box.mesh = lod_box_array_mesh
-	lod_box.position = aabb.get_center()
-	lod_box.visibility_range_begin = begin
-	lod_box.visibility_range_begin_margin = begin_margin
-	lod_box.visibility_range_fade_mode = 1
+	#var lod_box = MeshInstance3D.new()
+	#building_node.add_child(lod_box)
+	#lod_box.name = "lod_box"
+	#var lod_box_array_mesh = BoxMesh.new()
+	#lod_box_array_mesh.size = aabb.size
+	#lod_box.mesh = lod_box_array_mesh
+	#lod_box.position = aabb.get_center()
+	#lod_box.visibility_range_begin = begin
+	#lod_box.visibility_range_begin_margin = begin_margin
+	#lod_box.visibility_range_fade_mode = 1
 	
 	#add the collision shade
 	var static_body = StaticBody3D.new()
@@ -111,7 +111,7 @@ func export_mesh() -> void:
 	if Engine.is_editor_hint():
 		collision_shape.owner = get_tree().edited_scene_root
 		static_body.owner = get_tree().edited_scene_root
-		lod_box.owner = get_tree().edited_scene_root
+		#lod_box.owner = get_tree().edited_scene_root
 		building_node.owner = get_tree().edited_scene_root	
 
 ## Adds floors to ([param add] = true) or removes floors from every child
@@ -134,3 +134,31 @@ func _enter_tree() -> void:
 ## Reserved lifecycle hook; currently unused.
 func _exit_tree() -> void:
 	pass
+
+## Re-evaluates the facade warning and refreshes the inspector (so the
+## Export button enables/disables) whenever a child is added or removed.
+func _ready() -> void:
+	child_entered_tree.connect(func(_n): _on_children_changed())
+	child_exiting_tree.connect(func(_n): _on_children_changed())
+
+## Shows an editor warning while the building has no Facade children.
+func _get_configuration_warnings() -> PackedStringArray:
+	var warnings := PackedStringArray()
+	if _facade_count() == 0:
+		warnings.append("This building has no facades yet. Add a Facade node as a child.")
+	return warnings
+
+## Called when a child enters or exits the tree; updates the warning and
+## rebuilds the inspector so the Export button state stays current without
+## having to reselect the node.
+func _on_children_changed() -> void:
+	update_configuration_warnings()
+	notify_property_list_changed()
+
+## Returns how many direct children of this building are Facades.
+func _facade_count() -> int:
+	var count := 0
+	for child in get_children():
+		if child is Facade:
+			count += 1
+	return count

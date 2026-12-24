@@ -12,7 +12,7 @@ Atlas layout (face size N, atlas 3N x 2N):
 Room convention (must match the shader uniforms):
     x in [-W, 0]   (+X face at x=0  -> window side, -X far wall)
     z in [-L, 0]   (+Z face at z=-L, -Z face at z=0)
-    y in [-H, 0]   (+Y ceiling at y=0, -Y floor at y=-H, H = 2*room_depth)
+    y in [-H, 0]   (+Y ceiling at y=0, -Y floor at y=-H, H = height)
 
 Faces are rendered as seen from the room center, with U flipped on -X
 and -Z exactly as the shader does. In the panorama, the horizontal
@@ -127,9 +127,10 @@ if __name__ == "__main__":
     ap.add_argument("--face-size", type=int, default=512,
                     help="pixels per face (default: 512)")
     ap.add_argument("--room", type=float, nargs=3, default=[2.0, 2.0, 2.0],
-                    metavar=("WIDTH", "LENGTH", "HEIGHT"),
-                    help="room proportions matching the shader uniforms; "
-                         "HEIGHT = 2 * room_depth (default: 2 2 2)")
+                    metavar=("DEPTH", "WIDTH", "HEIGHT"),
+                    help="room proportions matching the shader uniforms: "
+                         "DEPTH along X (window to far wall), WIDTH along "
+                         "Z, HEIGHT along Y (default: 2 2 2)")
     ap.add_argument("--rotate", type=float, default=0.0, metavar="DEGREES",
                     help="rotate the panorama around the vertical axis "
                          "(degrees, positive = content shifts right). Use "
