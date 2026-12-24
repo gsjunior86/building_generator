@@ -86,6 +86,13 @@ var mesh_materials: Dictionary = {} as Dictionary[String, Material]
 var floor_materials: Dictionary = {} as Dictionary[String, Material]
 var misc_config: MiscConfig = null
 var is_building_parent: bool = true
+## Set once this facade has been auto-placed after its previous sibling.
+## Persisted with the scene (hidden from the inspector by the underscore
+## prefix), so reloaded facades keep their saved — possibly manual —
+## transform instead of being re-snapped on _ready(). Scenes saved
+## before this flag existed are re-placed once (a no-op, since they were
+## already snapped) and store it on the next save.
+@export var _placed := false
 
 ## Handles the dynamic inspector properties.
 ## For "materials/<surface>": stores the override in [member materials] and
@@ -461,11 +468,12 @@ func _enter_tree():
 	
 ## Builds the floor/column grid and, for a freshly added facade only,
 ## positions it corner-to-corner with the previous facade (see
-## _place_after()).
-## The floor instances are internal children (see [method add_floors]), so
-## they are never written to the scene file and a facade always loads with
-## zero children; the is_new check therefore also matches reloaded facades,
-## and _place_after() simply re-derives their snapped position.
+## _place_after()). "Freshly added" is detected via the persisted
+## [member _placed] flag: the floor instances are internal children (see
+## [method add_floors]) and are never written to the scene file, so a
+## child-count check can't tell new and reloaded facades apart. Reloaded
+## facades have _placed stored and keep their saved — possibly manual —
+## transform untouched.
 ##
 ## Misc items are then re-applied from the saved [member misc] toggles.
 ## Since saving requires an unbroken owner chain up to the scene root, the
@@ -476,32 +484,60 @@ func _enter_tree():
 ## be rebuilt. Note that the random variant/position is re-rolled on every
 ## reload.
 func _ready() -> void:
-	var is_new := get_child_count() == 0
 	add_floors((get_parent() as Building).floors, true)
 	add_ground_instances()
 	_reapply_misc_items()
 	var my_index := get_index()
-	if not is_new or my_index == 0:
+	if _placed or my_index == 0:
 		return
 	var lastFacade: Facade = get_parent().get_child(my_index - 1) as Facade
 	if lastFacade == null:
 		return
 	_place_after(lastFacade)
+	_placed = true
 
-## Snaps this facade to its previous sibling (see _place_after()) and
-## shifts the following facades by however far this facade's end corner
-## moved, so the chain stays attached. Called from the "Snap to Previous
-## Facade" inspector button (scripts/snap_ui.gd).
-func snap_to_previous() -> void:
-	var my_index := get_index()
-	if my_index == 0 or get_parent() == null:
+## Snaps this facade to the nearest other facade under the same Building,
+## in whichever direction is closest: this facade's start corner meets the
+## other's end corner (see _place_after()), or this facade's end corner
+## meets the other's start corner (see _place_before()) — so a facade
+## dragged to the opposite side of the chain snaps there instead of being
+## tied to its sibling order. When the anchor is the previous sibling,
+## the following facades are shifted by however far this facade's end
+## corner moved, so the chain stays attached; otherwise the other facades
+## are left untouched. Called from the "Snap to Nearest Facade" inspector
+## button (scripts/snap_ui.gd).
+func snap_to_nearest() -> void:
+	var parent := get_parent()
+	if parent == null:
 		return
-	var prev := get_parent().get_child(my_index - 1) as Facade
-	if prev == null:
+	var my_start: Vector3 = transform * Vector3(0, 0, get_start_z())
+	var my_end := _end_corner()
+	var best: Facade = null
+	var best_forward := true
+	var best_d := INF
+	for sibling in parent.get_children():
+		var f := sibling as Facade
+		if f == null or f == self:
+			continue
+		var d_forward: float = my_start.distance_to(f._end_corner())
+		if d_forward < best_d:
+			best_d = d_forward
+			best = f
+			best_forward = true
+		var d_backward: float = my_end.distance_to(f.transform * Vector3(0, 0, f.get_start_z()))
+		if d_backward < best_d:
+			best_d = d_backward
+			best = f
+			best_forward = false
+	if best == null:
 		return
 	var end_before := _end_corner()
-	_place_after(prev)
-	_shift_followers(_end_corner() - end_before)
+	if best_forward:
+		_place_after(best)
+	else:
+		_place_before(best)
+	if best_forward and best.get_index() == get_index() - 1:
+		_shift_followers(_end_corner() - end_before)
 
 ## Rebuilds the misc items for every toggle stored as enabled in
 ## [member misc]. Called by _ready() after the floor grid exists, so
@@ -813,7 +849,7 @@ func _local_end_z() -> float:
 ## _nearest_edge_x()), so box-like meshes snap their back or front edge
 ## depending on where the facade was placed. Y is left untouched, and
 ## straight runs are unaffected. Used by _ready() and by
-## snap_to_previous(); other changes shift followers instead (see
+## snap_to_nearest(); other changes shift followers instead (see
 ## _shift_followers()), so manual adjustments are never overwritten.
 func _place_after(prev: Facade) -> void:
 	var prev_end: Vector3 = prev.transform * Vector3(0, 0, prev._local_end_z())
@@ -824,7 +860,7 @@ func _place_after(prev: Facade) -> void:
 		var prev_fallback := prev.mesh.get_aabb().end.x if turn > 0.0 else prev.mesh.get_aabb().position.x
 		var prev_x := _wall_x(prev.mesh, prev_fallback)
 		var target: Vector3 = prev_end + prev.transform.basis * Vector3(prev_x, 0, 0)
-		var my_x := _nearest_edge_x(target)
+		var my_x := _nearest_edge_x(target, get_start_z())
 		position += target - prev_end - transform.basis * Vector3(my_x, 0, 0)
 
 ## Returns the X coordinate, in this mesh's local space, of the edge that
@@ -834,19 +870,40 @@ func _place_after(prev: Facade) -> void:
 ## [param target] in parent space. This lets box-like meshes (e.g.
 ## balcony_01) snap their back edge when placed behind the corner and
 ## their front edge when placed in front of it, regardless of the fixed
-## turn-direction side.
-func _nearest_edge_x(target: Vector3) -> float:
+## turn-direction side. [param at_z] is the local Z of the corner being
+## joined — the facade's start for _place_after(), its end for
+## _place_before().
+func _nearest_edge_x(target: Vector3, at_z: float) -> float:
 	var aabb := mesh.get_aabb()
 	var candidates: Array[float] = [aabb.position.x, aabb.end.x, _wall_x(mesh, aabb.position.x)]
-	var start_z := get_start_z()
 	var best_x: float = candidates[0]
 	var best_d := INF
 	for x in candidates:
-		var d: float = (position + transform.basis * Vector3(x, 0, start_z) - target).length()
+		var d: float = (position + transform.basis * Vector3(x, 0, at_z) - target).length()
 		if d < best_d:
 			best_d = d
 			best_x = x
 	return best_x
+
+## Mirror of _place_after(): positions this facade so its end corner
+## coincides with [param target]'s start corner, in parent space. Used by
+## snap_to_nearest() when this facade was dragged to the opposite side of
+## the chain. When the chain turns, the join is anchored edge to edge:
+## [param target]'s wall face (see _wall_x()) meets whichever of this
+## mesh's edges is nearest to that corner (see _nearest_edge_x()), with
+## the target's side flipped relative to _place_after() because the turn
+## direction is measured from the opposite end. Y is left untouched.
+func _place_before(target: Facade) -> void:
+	var target_start: Vector3 = target.transform * Vector3(0, 0, target.get_start_z())
+	var end_offset: Vector3 = transform.basis * Vector3(0, 0, _local_end_z())
+	position = Vector3(target_start.x - end_offset.x, position.y, target_start.z - end_offset.z)
+	var turn := transform.basis.z.cross(target.transform.basis.z).y
+	if abs(turn) > 0.001 and mesh != null and target.mesh != null:
+		var target_fallback := target.mesh.get_aabb().position.x if turn > 0.0 else target.mesh.get_aabb().end.x
+		var target_x := _wall_x(target.mesh, target_fallback)
+		var anchor: Vector3 = target_start + target.transform.basis * Vector3(target_x, 0, 0)
+		var my_x := _nearest_edge_x(anchor, _local_end_z())
+		position += anchor - target_start - transform.basis * Vector3(my_x, 0, 0)
 
 ## Cache for _wall_x(), keyed by mesh instance; values are the detected
 ## wall-face x, or null when the mesh has no thin wall surface. Each
