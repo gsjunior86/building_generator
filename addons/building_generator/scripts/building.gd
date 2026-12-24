@@ -18,13 +18,13 @@ var is_ready = true
 				_manage_child_facade_floors(abs(floors-value), false)
 		floors = value
 
-@export_group("Visibility Range")
-
-@export_range(0,1000) var begin: int = 150
-@export_range(0,1000) var begin_margin: int = 5
-
-@export_range(0,1000) var end: int = 150
-@export_range(0,1000) var end_margin: int = 5
+#@export_group("Visibility Range")
+#
+#@export_range(0,1000) var begin: int = 150
+#@export_range(0,1000) var begin_margin: int = 5
+#
+#@export_range(0,1000) var end: int = 150
+#@export_range(0,1000) var end_margin: int = 5
 
 ## Bakes the building into a static, export-friendly copy added next to
 ## this node: one MultiMeshInstance3D per distinct model (with visibility
@@ -71,8 +71,8 @@ func export_mesh() -> void:
 		
 		var multimesh_instance = MultiMeshInstance3D.new()
 		multimesh_instance.multimesh = multimesh
-		multimesh_instance.visibility_range_end = end
-		multimesh_instance.visibility_range_end_margin = end_margin
+		#multimesh_instance.visibility_range_end = end
+		#multimesh_instance.visibility_range_end_margin = end_margin
 		multimesh_instance.visibility_range_fade_mode = 1
 		multimesh_instance.name = "Multimesh_" + key
 		building_node.add_child(multimesh_instance)
