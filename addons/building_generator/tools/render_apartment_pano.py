@@ -10,6 +10,8 @@ Camera at the room center. Output: equirectangular panorama where the
 horizontal center faces -X (the far wall), as pano_to_atlas.py expects.
 """
 
+import sys
+
 import numpy as np
 from PIL import Image
 
@@ -237,6 +239,8 @@ def render():
     return np.clip(img, 0.0, 1.0) ** (1.0 / 1.8)
 
 
-img = (render() * 255).astype(np.uint8)
-Image.fromarray(img).save("/tmp/apartment_pano.png")
-print("wrote /tmp/apartment_pano.png")
+if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else "apartment_pano.png"
+    img = (render() * 255).astype(np.uint8)
+    Image.fromarray(img).save(out)
+    print(f"wrote {out}")

@@ -87,12 +87,12 @@ var floor_materials: Dictionary = {} as Dictionary[String, Material]
 var misc_config: MiscConfig = null
 var is_building_parent: bool = true
 ## Set once this facade has been auto-placed after its previous sibling.
-## Persisted with the scene (hidden from the inspector by the underscore
-## prefix), so reloaded facades keep their saved — possibly manual —
-## transform instead of being re-snapped on _ready(). Scenes saved
-## before this flag existed are re-placed once (a no-op, since they were
-## already snapped) and store it on the next save.
-@export var _placed := false
+## Persisted with the scene (via @export_storage, so it is saved but never
+## shown in the inspector), so reloaded facades keep their saved —
+## possibly manual — transform instead of being re-snapped on _ready().
+## Scenes saved before this flag existed are re-placed once (a no-op,
+## since they were already snapped) and store it on the next save.
+@export_storage var _placed := false
 
 ## Handles the dynamic inspector properties.
 ## For "materials/<surface>": stores the override in [member materials] and
