@@ -3,6 +3,9 @@
 !.godot/uid_*      # keep UID files tracked
 **/.import/        # ignore all .import folders recursively
 
+# IDE
+.idea/
+
 # OS files
 .DS_Store
 Thumbs.db
